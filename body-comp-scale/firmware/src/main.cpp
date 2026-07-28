@@ -22,20 +22,36 @@
 #include "ScaleWeight.h"
 #include "BLETransport.h"
 
-// ---- Pin assignments (ESP32-C3) -- adjust to your specific board ----
-// Only 5 GPIO needed total: mux control moved off direct GPIO onto an
-// MCP23017 I2C expander (see Multiplexer.h), which is what makes this fit
-// on a C3's limited pin count. Picked pins deliberately avoid the common
-// strapping pins (GPIO2, 8, 9) and native-USB pins (GPIO18/19 on boards
-// that use them) -- but "ESP32-C3" covers many different board layouts
-// (DevKitM-1, "SuperMini", assorted clones), so check your specific
-// board's pinout diagram before wiring; these are a safe generic default,
-// not a guarantee for your exact module.
+// ---- Pin assignments -- adjust to your specific board ----
+// Only 5 GPIO needed total on the MCU itself: mux control moved off direct
+// GPIO onto an MCP23017 I2C expander (see Multiplexer.h), which is what
+// makes the same firmware fit both a pin-scarce ESP32-C3 and a pin-rich
+// classic ESP32. Select the target board with `pio run -e <env>` (see
+// platformio.ini) -- that sets BOARD_ESP32_C3 or BOARD_ESP32_WROOM32.
+#if defined(BOARD_ESP32_C3)
+// "ESP32-C3" covers many different board layouts (DevKitM-1, "SuperMini",
+// assorted clones); these avoid the common strapping pins (GPIO2/8/9) and
+// native-USB pins (GPIO18/19 on boards that use them), but check your
+// specific board's pinout diagram before wiring -- not a guarantee for
+// your exact module.
 static const uint8_t PIN_I2C_SDA = 4;   // shared bus: AD5933 (0x0D) + MCP23017 (0x20)
 static const uint8_t PIN_I2C_SCL = 5;
 static const uint8_t PIN_HX711_DOUT = 6;
 static const uint8_t PIN_HX711_SCK = 7;
 static const uint8_t PIN_TRIGGER_BUTTON = 10;
+#elif defined(BOARD_ESP32_WROOM32)
+// Classic ESP32 dev board pinout. GPIO21/22 are the conventional default
+// I2C pins on most WROOM-32 devkits; GPIO16/17 and GPIO4 are commonly
+// free general-purpose pins (avoid if your specific board uses 16/17 for
+// PSRAM, e.g. some WROVER variants).
+static const uint8_t PIN_I2C_SDA = 21;  // shared bus: AD5933 (0x0D) + MCP23017 (0x20)
+static const uint8_t PIN_I2C_SCL = 22;
+static const uint8_t PIN_HX711_DOUT = 16;
+static const uint8_t PIN_HX711_SCK = 17;
+static const uint8_t PIN_TRIGGER_BUTTON = 4;
+#else
+#error "Define BOARD_ESP32_C3 or BOARD_ESP32_WROOM32 (see platformio.ini environments)"
+#endif
 
 // ---- Calibration -- fill in from a one-time run against known resistors ----
 // Run once per frequency point with the mux pointed at a precision resistor

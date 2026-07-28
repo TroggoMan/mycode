@@ -23,8 +23,9 @@ of what is and isn't a "real measurement" even with better hardware.
   hydration index, fat-free-mass equation (cited, swappable), rolling
   averages, trend tagging. Includes accuracy caveats — read this before
   trusting any single-session number.
-- **`firmware/`** — ESP32-C3 + AD5933 + MCP23017-driven CD74HC4067 mux
-  array + HX711 load-cell firmware (PlatformIO project). Broadcasts a
+- **`firmware/`** — ESP32-C3 or classic ESP32 (WROOM-32) + AD5933 +
+  MCP23017-driven CD74HC4067 mux array + HX711 load-cell firmware
+  (PlatformIO project, both boards from the same source). Broadcasts a
   JSON scan payload over BLE.
 - **`analysis/`** — Python companion app: Cole fitting, body composition
   + hydration estimate, sqlite history with tagging, CLI, and a test

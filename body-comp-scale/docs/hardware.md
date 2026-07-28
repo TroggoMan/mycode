@@ -78,17 +78,23 @@ whole-body number.
 
 ## Electronics architecture
 
-Target MCU: **ESP32-C3** (any dev board/module). A C3 has far fewer usable
-GPIO than a WROOM-32 (typically ~11-13 usable pins once you exclude
-strapping pins and USB pins, versus the 16+ direct GPIO the four mux
-select buses would otherwise need), so mux control runs through a single
-**MCP23017 I2C GPIO expander** instead of direct microcontroller pins.
-That drops the MCU's own pin budget to 5 total (I2C x2, HX711 x2, trigger
-button x1) — fits any C3 board, and would've been a nice-to-have even on
-a pin-rich board.
+Target MCU: **ESP32-C3 or classic ESP32 (WROOM-32)** — the firmware
+supports both from the same source (`pio run -e esp32-c3-devkitm-1` or
+`pio run -e esp32dev`, see `firmware/platformio.ini`). Mux control runs
+through a single **MCP23017 I2C GPIO expander** instead of direct
+microcontroller pins, which drops the MCU's own pin budget to 5 total
+(I2C x2, HX711 x2, trigger button x1) regardless of board. That's what
+makes a C3 board work at all — a C3 has far fewer usable GPIO than a
+WROOM-32 (typically ~11-13 usable pins once you exclude strapping/USB
+pins, versus the 16+ direct GPIO the four mux select buses would
+otherwise need) — and it's a minor but real simplification on a
+WROOM-32 too (fewer wires, one less thing to route). Only the specific
+GPIO numbers assigned to I2C/HX711/button differ between the two boards
+(see the `BOARD_ESP32_C3`/`BOARD_ESP32_WROOM32` blocks in
+`firmware/src/main.cpp`); everything else in this doc applies to both.
 
 ```
-                         ESP32-C3
+                         ESP32-C3 or ESP32 (WROOM-32)
                          ├── I2C (2 pins, shared bus) ──> AD5933 impedance converter (addr 0x0D)
                          │                            └─> MCP23017 GPIO expander (addr 0x20)
                          │                                  └─> 16 pins ──> 4x CD74HC4067 mux
