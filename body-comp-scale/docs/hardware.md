@@ -145,21 +145,76 @@ pinout before wiring.
 | Part | Qty | Notes | Approx cost |
 |---|---|---|---|
 | ESP32-C3 dev board | 1 | Any board with BLE | $4-8 |
-| AD5933 breakout | 1 | Analog Devices eval breakout or clone | $15-25 |
+| AD5933 breakout | 1 | Hobbyist clone breakout (AliExpress/eBay) or bare IC (see Sourcing below) | $15-25 |
 | MCP23017 I2C GPIO expander | 1 | Breakout board, drives all 4 mux select buses | $2-4 |
 | CD74HC4067 mux | 4 | 16-ch analog mux | $2 ea |
-| Instrumentation amp (e.g. AD8226/INA128) | 1 | Voltage-sense front end | $5-10 |
+| Instrumentation amp (e.g. AD8226/INA128/AD620) | 1 | Voltage-sense front end | $5-10 |
 | Precision op-amp (voltage-to-current driver) | 1 | e.g. OPA2277 | $3-6 |
 | HX711 load cell amp | 1 | Standard breakout | $2 |
 | 50kg load cells | 4 | Bathroom-scale style | $10-15 total |
 | Stainless steel foot pads | 2 (split into 4 zones) | Or plate + adhesive copper/steel tape | $5-10 |
 | Stainless/steel handle bar stock | 1 (split into 4 zones) | | $5-10 |
-| Precision resistors (current-source reference) | few | 0.1% tolerance recommended | $2 |
+| Precision resistors (current-source reference) | few | 0.1% tolerance recommended (1% is workable — measure actual value with a multimeter and calibrate against that, not the nominal value) | $2 |
 | Misc: wiring, connectors, enclosure, platform (wood/acrylic) | — | | $20-40 |
 
 Total: roughly **$80-140** depending on sourcing, well under any consumer
 segmental scale (Tanita segmental models run $150-300+, and none of them
 expose raw data over Bluetooth).
+
+## Sourcing (South Africa)
+
+Correction to an earlier claim in this doc: the AD5933 is **not** EOL —
+the bare IC (AD5933YRSZ) is in production and stocked at normal
+distributors (e.g. LCSC, DigiKey, Mouser, ~$15). What's actually true is
+narrower: no local South African electronics retailer stocks a ready
+breakout board for it, so that one part has to come from an AliExpress/
+eBay hobbyist clone module (search "AD5933 Impedance Converter Network
+Analyzer Module") — budget 2-4 weeks shipping and order it first, since
+it's the long pole. Analog Devices' own EVAL-AD5933EBZ exists but costs
+far more than a clone module.
+
+Everything else in the BOM is stocked locally at **Micro Robotics**
+(robotics.org.za), a Centurion/Stellenbosch-based Arduino/robotics
+importer:
+
+| Part | Link |
+|---|---|
+| MCP23017 I2C GPIO expander | [Adafruit breakout (AF5346)](https://www.robotics.org.za/AF5346) or [DIP version](https://www.robotics.org.za/MCP23017-DIP) |
+| CD74HC4067 mux ×4 | [CD74HC4067-MOD](https://www.robotics.org.za/CD74HC4067-MOD) |
+| HX711 load cell amp | [HX711-MOD](https://www.robotics.org.za/HX711-MOD) |
+| Load cells ×4 | [MSO050KLC](https://www.robotics.org.za/MSO050KLC) — 50kg, same type used in digital bathroom scales |
+| Instrumentation amp | [AD620-DIP](https://www.robotics.org.za/AD620-DIP) — substituted for the AD8226/INA128 above; functionally equivalent for this role (single external resistor sets gain), DIP is easy to hand-solder/breadboard |
+| Resistor kit (calibration references) | [RES-300-KIT](https://www.robotics.org.za/RES-300-KIT) — 1% tolerance |
+
+Precision op-amp (OPA2277/TL072-class, for the current-source driver)
+wasn't confirmed in stock at Micro Robotics — check RS Components South
+Africa (za.rs-online.com) directly, or fold it into the same AliExpress/
+eBay order as the AD5933.
+
+**On a custom PCB instead of breakout boards:** since AD5933 is confirmed
+on LCSC, a JLCPCB/PCBWay assembly run using bare chips would genuinely
+undercut this BOM's total (each breakout board here carries its own
+PCB+connector markup over the bare-chip price). That's a legitimate v2
+once the design has been validated on breadboarded breakout boards —
+committing to a fabricated PCB before bench-testing each stage (AD5933
+over I2C, mux switching, HX711 weight, BLE) turns any wiring mistake into
+a multi-week refab-and-reship cycle instead of moving a jumper wire.
+
+## Alternative chip: AD5940/AD5941 (not used here, noted for v2)
+
+Analog Devices' actual purpose-built successor for this application is
+the AD5940/AD5941 electrochemical/bioimpedance analog front-end: wider
+frequency range (1Hz-200kHz) and — notably — direct 4-electrode
+measurement without the external current-source op-amp + instrumentation
+amp this design needs, which would eliminate a whole analog stage. It's
+not used here because the trade-offs are real: SPI-configured with a much
+larger register set (closer to a small DSP than a simple impedance chip),
+no cheap hobbyist breakout exists (only the official ADI eval kit, priced
+well above an AD5933 clone module), and the `AD5933.h`/`AD5933.cpp`
+driver in this repo would need a full rewrite since the register
+interfaces aren't compatible. Worth revisiting once the AD5933 version is
+proven and if the external analog frontend becomes the accuracy
+bottleneck.
 
 ## What's deliberately out of scope for v1
 
