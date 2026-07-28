@@ -78,13 +78,24 @@ whole-body number.
 
 ## Electronics architecture
 
+Target MCU: **ESP32-C3** (any dev board/module). A C3 has far fewer usable
+GPIO than a WROOM-32 (typically ~11-13 usable pins once you exclude
+strapping pins and USB pins, versus the 16+ direct GPIO the four mux
+select buses would otherwise need), so mux control runs through a single
+**MCP23017 I2C GPIO expander** instead of direct microcontroller pins.
+That drops the MCU's own pin budget to 5 total (I2C x2, HX711 x2, trigger
+button x1) — fits any C3 board, and would've been a nice-to-have even on
+a pin-rich board.
+
 ```
-                         ESP32 (WROOM-32 or similar)
-                         ├── I2C ──> AD5933 impedance converter
-                         ├── 16 GPIO ──> 4x CD74HC4067 mux (select lines can be shared,
-                         │              4 select bits x1 = 4 pins if muxes share S0-S3;
-                         │              use separate pins if you want independent timing)
+                         ESP32-C3
+                         ├── I2C (2 pins, shared bus) ──> AD5933 impedance converter (addr 0x0D)
+                         │                            └─> MCP23017 GPIO expander (addr 0x20)
+                         │                                  └─> 16 pins ──> 4x CD74HC4067 mux
+                         │                                       select lines (4 bits each:
+                         │                                       I+, I-, V+, V-)
                          ├── 2 GPIO ──> HX711 (load cell ADC, weight)
+                         ├── 1 GPIO ──> trigger button
                          └── BLE (built in) ──> phone / companion app
 
   AD5933 support circuit (standard bioimpedance reference design):
@@ -94,15 +105,25 @@ whole-body number.
     electrode --(V sense)-- MUX_VMINUS --+--> instrumentation amp --> AD5933 VIN
 ```
 
+"ESP32-C3" covers many board layouts (DevKitM-1, "SuperMini", assorted
+clones) with different pinout diagrams — `firmware/src/main.cpp` picks a
+conservative default pin set (avoiding GPIO2/8/9 strapping pins and
+GPIO18/19 native-USB pins) but confirm against your specific board's
+pinout before wiring.
+
 - **AD5933**: 1 MSPS, 12-bit impedance converter with on-chip DDS (1kHz -
   100kHz+ practical excitation range once you add the external current
   driver; many bioimpedance builds push it to ~250kHz with a wideband
   op-amp — pick one with sufficient GBW, e.g. AD8606/OPA2277-class).
+- **MCP23017**: 16-bit I2C GPIO expander (addr 0x20 with A0-A2 tied low),
+  shares the I2C bus with the AD5933 (different address, no conflict).
+  Drives all four mux select buses — see `firmware/src/Multiplexer.h` for
+  the exact pin-to-role mapping.
 - **4x CD74HC4067**: 16-channel analog mux/demux, used here as 1-of-8
-  selectors (one per role: I+, I-, V+, V-). Only 4 select lines needed if
-  all four muxes share select bits and you accept always measuring
-  symmetric electrode pairs; use independent select busses (16 GPIO
-  total) for full flexibility per the segment table above.
+  selectors (one per role: I+, I-, V+, V-), each fully independently
+  addressable via the expander so any segment in the table above can be
+  applied in one shot. Tie each mux's active-low EN pin directly to GND
+  (always enabled) — no expander/MCU pin needed for that.
 - **HX711 + 4x load cells**: standard bathroom-scale load cell setup
   (4 corners, 50kg cells typical, summed in a wheatstone-bridge-per-corner
   arrangement feeding one HX711, same as any DIY bathroom scale project).
@@ -117,8 +138,9 @@ whole-body number.
 
 | Part | Qty | Notes | Approx cost |
 |---|---|---|---|
-| ESP32 dev board | 1 | Any WROOM-32/S3 board with BLE | $6-10 |
+| ESP32-C3 dev board | 1 | Any board with BLE | $4-8 |
 | AD5933 breakout | 1 | Analog Devices eval breakout or clone | $15-25 |
+| MCP23017 I2C GPIO expander | 1 | Breakout board, drives all 4 mux select buses | $2-4 |
 | CD74HC4067 mux | 4 | 16-ch analog mux | $2 ea |
 | Instrumentation amp (e.g. AD8226/INA128) | 1 | Voltage-sense front end | $5-10 |
 | Precision op-amp (voltage-to-current driver) | 1 | e.g. OPA2277 | $3-6 |

@@ -22,15 +22,20 @@
 #include "ScaleWeight.h"
 #include "BLETransport.h"
 
-// ---- Pin assignments -- adjust to your wiring ----
-static const uint8_t PIN_TRIGGER_BUTTON = 4;
-static const uint8_t PIN_HX711_DOUT = 16;
-static const uint8_t PIN_HX711_SCK = 17;
-
-static const MuxPins MUX_IPLUS  = {13, 12, 14, 27, 0xFF};
-static const MuxPins MUX_IMINUS = {26, 25, 33, 32, 0xFF};
-static const MuxPins MUX_VPLUS  = {21, 19, 18, 5,  0xFF};
-static const MuxPins MUX_VMINUS = {23, 22, 3,  1,  0xFF};
+// ---- Pin assignments (ESP32-C3) -- adjust to your specific board ----
+// Only 5 GPIO needed total: mux control moved off direct GPIO onto an
+// MCP23017 I2C expander (see Multiplexer.h), which is what makes this fit
+// on a C3's limited pin count. Picked pins deliberately avoid the common
+// strapping pins (GPIO2, 8, 9) and native-USB pins (GPIO18/19 on boards
+// that use them) -- but "ESP32-C3" covers many different board layouts
+// (DevKitM-1, "SuperMini", assorted clones), so check your specific
+// board's pinout diagram before wiring; these are a safe generic default,
+// not a guarantee for your exact module.
+static const uint8_t PIN_I2C_SDA = 4;   // shared bus: AD5933 (0x0D) + MCP23017 (0x20)
+static const uint8_t PIN_I2C_SCL = 5;
+static const uint8_t PIN_HX711_DOUT = 6;
+static const uint8_t PIN_HX711_SCK = 7;
+static const uint8_t PIN_TRIGGER_BUTTON = 10;
 
 // ---- Calibration -- fill in from a one-time run against known resistors ----
 // Run once per frequency point with the mux pointed at a precision resistor
@@ -51,18 +56,20 @@ static CalPoint CALIBRATION[FREQ_POINT_COUNT] = {
 }; // TODO: populate before first real use -- uncalibrated output is relative, not ohms.
 
 AD5933 ad5933;
-Multiplexer mux(MUX_IPLUS, MUX_IMINUS, MUX_VPLUS, MUX_VMINUS);
+Multiplexer mux;
 ScaleWeight scale(PIN_HX711_DOUT, PIN_HX711_SCK);
 BLETransport ble;
 
 void setup() {
     Serial.begin(115200);
-    Wire.begin();
+    Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
 
     pinMode(PIN_TRIGGER_BUTTON, INPUT_PULLUP);
 
     ad5933.begin();
-    mux.begin();
+    if (!mux.begin()) {
+        Serial.println("MCP23017 not found on I2C bus -- check wiring/address");
+    }
     scale.begin();
     // scale.setCalibration(zeroOffset, countsPerKg); // TODO: fill in after taring with a known weight
     ble.begin("BodyCompScale");

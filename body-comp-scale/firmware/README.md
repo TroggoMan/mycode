@@ -1,7 +1,7 @@
 # Firmware
 
-ESP32 + AD5933 + 4x CD74HC4067 mux + HX711 load cell firmware. See
-`../docs/hardware.md` for the wiring this code assumes and
+ESP32-C3 + AD5933 + MCP23017-driven CD74HC4067 mux array + HX711 load cell
+firmware. See `../docs/hardware.md` for the wiring this code assumes and
 `../docs/algorithms.md` for what happens to this data downstream.
 
 ## Build
@@ -33,3 +33,10 @@ board was available to flash and test here). Before trusting readings:
 4. **Confirm current safety limits** on your current-source op-amp circuit
    before ever stepping on/holding the electrodes — see the safety note in
    `../docs/hardware.md`.
+5. **Check your specific ESP32-C3 board's pinout diagram** against the
+   pin assignments at the top of `main.cpp`. "ESP32-C3" covers several
+   different board layouts; the defaults there avoid the common strapping
+   pins (GPIO2/8/9) and native-USB pins (GPIO18/19), but boards vary.
+6. **Confirm the MCP23017 is detected** — `setup()` prints a warning over
+   Serial if `mux.begin()` fails to find it at I2C address 0x20 (check
+   A0-A2 wiring if you used a different address).

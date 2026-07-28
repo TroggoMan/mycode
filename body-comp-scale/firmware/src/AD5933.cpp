@@ -50,7 +50,11 @@ uint32_t AD5933::freqToCode(double freqHz) const {
 }
 
 bool AD5933::begin() {
-    Wire.begin();
+    // Caller must Wire.begin(sda, scl) with explicit pins before this --
+    // see main.cpp. Calling Wire.begin() here (no args) would silently
+    // reset the bus to the core's default pins on some ESP32 variants,
+    // clobbering whatever pins the rest of the board (MCP23017 expander
+    // included) was just configured to use.
     // Reset + select internal clock.
     if (!writeReg(REG_CONTROL_LB, CTRL_RESET_BIT | CTRL_CLOCK_INTERNAL)) return false;
     if (!writeReg(REG_CONTROL_HB, CMD_STANDBY)) return false;
